@@ -1,0 +1,95 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  padding: calc(24px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right))
+    calc(24px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+  background: radial-gradient(circle at 50% -10%, #1f2636 0%, #141924 55%);
+  min-height: 100svh;
+}
+
+/* iOS Safari zooms the page on input focus if font-size is under 16px */
+input,
+textarea,
+select {
+  font-size: 16px;
+}
+
+.wh-card {
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.wh-clickable {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.wh-btn {
+  transition: filter 0.2s ease, transform 0.15s ease;
+}
+.wh-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* :hover on touch devices (iOS Safari included) latches after a tap and never
+   releases until the user taps elsewhere — only apply hover on real pointers */
+@media (hover: hover) and (pointer: fine) {
+  .wh-clickable:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.3);
+  }
+  .wh-btn:hover:not(:disabled) {
+    filter: brightness(1.1);
+  }
+}
+
+.wh-input {
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.wh-input:focus {
+  outline: none;
+  border-color: #caa53a !important;
+  box-shadow: 0 0 0 3px rgba(202, 165, 58, 0.18);
+}
+
+@keyframes wh-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.wh-fade-in {
+  animation: wh-fade-in 0.35s ease both;
+}
+
+.wh-tabs {
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.wh-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+button:focus-visible,
+select:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid #caa53a;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
