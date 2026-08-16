@@ -52,7 +52,7 @@ function useWords(userId, gameId) {
     async (entry) => {
       const { error } = await supabase
         .from("word_entries")
-        .insert({ user_id: userId, game_id: gameId, en: entry.en, th: entry.th, note: entry.note || null });
+        .insert({ user_id: userId, game_id: gameId, en: entry.en, th: entry.th, note: entry.note || null, pos: entry.pos || null });
       if (error) return error;
       await reload();
       return null;
@@ -97,6 +97,15 @@ const GOLD = "#caa53a";
 const GOLD_DIM = "#8f7a3f";
 const EMBER = "#c25b4a";
 const SAGE = "#5c8f6f";
+
+const POS_OPTIONS = [
+  { value: "noun", label: "คำนาม" },
+  { value: "verb", label: "คำกริยา" },
+  { value: "adjective", label: "คำคุณศัพท์" },
+  { value: "adverb", label: "คำวิเศษณ์" },
+  { value: "other", label: "อื่นๆ" },
+];
+const posLabel = (value) => POS_OPTIONS.find((p) => p.value === value)?.label || value;
 
 const shell = {
   fontFamily: "'Spectral', 'Georgia', serif",
@@ -199,6 +208,7 @@ function AddTab({ addWord, words, setTab }) {
   const [en, setEn] = useState("");
   const [th, setTh] = useState("");
   const [note, setNote] = useState("");
+  const [pos, setPos] = useState("");
   const [error, setError] = useState("");
   const [justAdded, setJustAdded] = useState(false);
 
@@ -207,7 +217,7 @@ function AddTab({ addWord, words, setTab }) {
       setError("กรอกทั้งคำศัพท์และคำแปลก่อนนะ");
       return;
     }
-    const err = await addWord({ en: en.trim(), th: th.trim(), note: note.trim() });
+    const err = await addWord({ en: en.trim(), th: th.trim(), note: note.trim(), pos: pos || null });
     if (err) {
       setError(err.code === "23505" ? "คำนี้มีอยู่ในสมุดแล้ว" : "บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง");
       return;
@@ -215,6 +225,7 @@ function AddTab({ addWord, words, setTab }) {
     setEn("");
     setTh("");
     setNote("");
+    setPos("");
     setError("");
     setJustAdded(true);
     setTimeout(() => setJustAdded(false), 1600);
@@ -258,6 +269,22 @@ function AddTab({ addWord, words, setTab }) {
             onChange={(e) => { setTh(e.target.value); setError(""); }}
             placeholder="ความหมายของคำนี้"
           />
+        </div>
+        <div>
+          <label style={{ fontSize: 12, color: GOLD, display: "block", marginBottom: 4 }}>ประเภทคำ (ไม่บังคับ)</label>
+          <select
+            className="wh-input"
+            value={pos}
+            onChange={(e) => setPos(e.target.value)}
+            style={inputStyle}
+          >
+            <option value="" style={{ color: INK_DEEP }}>ไม่ระบุ</option>
+            {POS_OPTIONS.map((p) => (
+              <option key={p.value} value={p.value} style={{ color: INK_DEEP }}>
+                {p.label}
+              </option>
+            ))}
+          </select>
         </div>
         <div>
           <label style={{ fontSize: 12, color: GOLD, display: "block", marginBottom: 4 }}>บริบท / โน้ต (ไม่บังคับ)</label>
@@ -340,7 +367,9 @@ function CardsTab({ words, removeWord }) {
           >
             <button
               className="wh-btn"
-              onClick={() => removeWord(w.id)}
+              onClick={() => {
+                if (window.confirm(`ลบคำ "${w.en}" ออกจากสมุด?`)) removeWord(w.id);
+              }}
               aria-label="ลบคำนี้"
               style={{
                 position: "absolute", top: 2, right: 2, background: "none", border: "none",
@@ -360,7 +389,8 @@ function CardsTab({ words, removeWord }) {
             {!isFlipped ? (
               <div>
                 <div style={{ fontFamily: "'Cinzel', serif", fontSize: 17, marginBottom: 4 }}>{w.en}</div>
-                <div style={{ fontSize: 11.5, color: "#8a7550" }}>แตะเพื่อดูคำแปล</div>
+                {w.pos && <span style={posBadge}>{posLabel(w.pos)}</span>}
+                <div style={{ fontSize: 11.5, color: "#8a7550", marginTop: 4 }}>แตะเพื่อดูคำแปล</div>
               </div>
             ) : (
               <div>
@@ -435,6 +465,7 @@ function FlashTab({ words }) {
         >
           <div className="wh-card" style={flashFace}>
             <div style={{ fontFamily: "'Cinzel', serif", fontSize: 26 }}>{w.en}</div>
+            {w.pos && <span style={{ ...posBadge, marginTop: 8 }}>{posLabel(w.pos)}</span>}
             <div style={{ fontSize: 11, color: "#8a7550", marginTop: 12 }}>แตะการ์ดเพื่อพลิก</div>
           </div>
           <div className="wh-card" style={{ ...flashFace, transform: "rotateY(180deg)" }}>
@@ -467,6 +498,16 @@ const flashFace = {
   padding: 20,
   textAlign: "center",
   backfaceVisibility: "hidden",
+};
+
+const posBadge = {
+  display: "inline-block",
+  fontSize: 10.5,
+  color: GOLD_DIM,
+  background: "rgba(143,122,63,0.14)",
+  border: `1px solid ${GOLD_DIM}`,
+  borderRadius: 999,
+  padding: "1px 8px",
 };
 
 const navBtn = {

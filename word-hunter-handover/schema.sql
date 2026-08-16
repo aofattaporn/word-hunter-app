@@ -16,6 +16,7 @@ create table word_entries (
   en text not null,
   th text not null,
   note text,
+  pos text, -- part of speech: noun / verb / adjective / adverb / other, added later
   created_at timestamptz default now(),
   updated_at timestamptz default now(),
   unique (user_id, game_id, en)
