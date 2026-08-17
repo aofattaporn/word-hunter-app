@@ -2,24 +2,6 @@ import { useState, useEffect, useCallback } from "react";
 import { Plus, Swords, LayoutGrid, RotateCcw, Trash2, ChevronLeft, ChevronRight, Sparkles, X, Check } from "lucide-react";
 import { supabase } from "./supabaseClient";
 
-function useSession() {
-  const [session, setSession] = useState(null);
-
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      if (data.session) {
-        setSession(data.session);
-      } else {
-        supabase.auth.signInAnonymously().then(({ data }) => setSession(data.session));
-      }
-    });
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => setSession(s));
-    return () => sub.subscription.unsubscribe();
-  }, []);
-
-  return session;
-}
-
 function useGames() {
   const [games, setGames] = useState(null);
 
@@ -30,19 +12,18 @@ function useGames() {
   return games || [];
 }
 
-function useWords(userId, gameId) {
+function useWords(gameId) {
   const [words, setWords] = useState(null);
 
   const reload = useCallback(async () => {
-    if (!userId || !gameId) return;
+    if (!gameId) return;
     const { data } = await supabase
       .from("word_entries")
       .select("*")
-      .eq("user_id", userId)
       .eq("game_id", gameId)
       .order("created_at", { ascending: false });
     setWords(data || []);
-  }, [userId, gameId]);
+  }, [gameId]);
 
   useEffect(() => {
     reload();
@@ -52,12 +33,12 @@ function useWords(userId, gameId) {
     async (entry) => {
       const { error } = await supabase
         .from("word_entries")
-        .insert({ user_id: userId, game_id: gameId, en: entry.en, th: entry.th, note: entry.note || null, pos: entry.pos || null });
+        .insert({ game_id: gameId, en: entry.en, th: entry.th, note: entry.note || null, pos: entry.pos || null });
       if (error) return error;
       await reload();
       return null;
     },
-    [userId, gameId, reload]
+    [gameId, reload]
   );
 
   const removeWord = useCallback(
@@ -71,8 +52,8 @@ function useWords(userId, gameId) {
   return { words: words || [], ready: words !== null, addWord, removeWord };
 }
 
-// ponytail: read-then-upsert, not atomic — fine for a single-user app, add an RPC increment if concurrent devices ever fight over the same row
-async function recordReview(userId, wordId, correct) {
+// ponytail: read-then-upsert, not atomic — fine for a shared single-list notebook, add an RPC increment if concurrent writers ever fight over the same row
+async function recordReview(wordId, correct) {
   const { data: existing } = await supabase
     .from("review_stats")
     .select("correct_count, incorrect_count")
@@ -81,7 +62,6 @@ async function recordReview(userId, wordId, correct) {
   await supabase.from("review_stats").upsert(
     {
       word_id: wordId,
-      user_id: userId,
       correct_count: (existing?.correct_count || 0) + (correct ? 1 : 0),
       incorrect_count: (existing?.incorrect_count || 0) + (correct ? 0 : 1),
       last_reviewed_at: new Date().toISOString(),
@@ -539,7 +519,7 @@ function buildQuestion(words) {
   return { target, askEn, options };
 }
 
-function QuizTab({ words, userId }) {
+function QuizTab({ words }) {
   const [q, setQ] = useState(null);
   const [selected, setSelected] = useState(null);
   const [score, setScore] = useState({ correct: 0, total: 0 });
@@ -567,7 +547,7 @@ function QuizTab({ words, userId }) {
     setSelected(opt);
     const correct = opt === answer;
     setScore((s) => ({ correct: s.correct + (correct ? 1 : 0), total: s.total + 1 }));
-    recordReview(userId, q.target.id, correct);
+    recordReview(q.target.id, correct);
   };
 
   const next = () => {
@@ -664,7 +644,6 @@ function QuizTab({ words, userId }) {
 }
 
 export default function WordHunter() {
-  const session = useSession();
   const games = useGames();
   const [gameId, setGameId] = useState(null);
   const [tab, setTab] = useState("add");
@@ -673,10 +652,9 @@ export default function WordHunter() {
     if (games.length > 0 && !gameId) setGameId(games[0].id);
   }, [games, gameId]);
 
-  const userId = session?.user?.id;
-  const { words, ready, addWord, removeWord } = useWords(userId, gameId);
+  const { words, ready, addWord, removeWord } = useWords(gameId);
 
-  const appReady = ready && !!userId && !!gameId;
+  const appReady = ready && !!gameId;
 
   return (
     <div style={{ maxWidth: 480, margin: "0 auto" }}>
@@ -693,7 +671,7 @@ export default function WordHunter() {
             {tab === "add" && <AddTab addWord={addWord} words={words} setTab={setTab} />}
             {tab === "cards" && <CardsTab words={words} removeWord={removeWord} />}
             {tab === "flash" && <FlashTab words={words} />}
-            {tab === "quiz" && <QuizTab words={words} userId={userId} />}
+            {tab === "quiz" && <QuizTab words={words} />}
           </>
         )}
       </div>

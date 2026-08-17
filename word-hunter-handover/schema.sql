@@ -11,7 +11,7 @@ create table games (
 
 create table word_entries (
   id uuid primary key default gen_random_uuid(),
-  user_id uuid references auth.users(id) not null,
+  user_id uuid references auth.users(id), -- unused; kept nullable for old rows, notebook is public/no-auth now
   game_id uuid references games(id) not null,
   en text not null,
   th text not null,
@@ -19,13 +19,13 @@ create table word_entries (
   pos text, -- part of speech: noun / verb / adjective / adverb / other, added later
   created_at timestamptz default now(),
   updated_at timestamptz default now(),
-  unique (user_id, game_id, en)
+  unique (game_id, en)
 );
 
 create table review_stats (
   id uuid primary key default gen_random_uuid(),
   word_id uuid references word_entries(id) on delete cascade not null,
-  user_id uuid references auth.users(id) not null,
+  user_id uuid references auth.users(id), -- unused; kept nullable for old rows
   correct_count int default 0,
   incorrect_count int default 0,
   last_reviewed_at timestamptz,
@@ -46,11 +46,12 @@ create policy "read all games" on games
 create policy "create own custom games" on games
   for insert with check (auth.uid() = created_by);
 
-create policy "own words" on word_entries
-  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+-- public notebook: no auth, shared list, anyone with the publishable key can read/write
+create policy "public words" on word_entries
+  for all using (true) with check (true);
 
-create policy "own review stats" on review_stats
-  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy "public review stats" on review_stats
+  for all using (true) with check (true);
 
 insert into games (slug, name) values
   ('dqm6', 'Dragon Quest Monsters VI');
